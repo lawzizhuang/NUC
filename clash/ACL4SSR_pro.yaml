@@ -47,6 +47,9 @@ sniffer:
     - '+.nflxvideo.net'
 
 proxy-groups:
+  - name: CF-Tunnel
+    type: select
+    proxies: [香港节点, DIRECT]
   - name: 节点选择
     icon: https://testingcf.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Proxy.png
     type: select
@@ -629,6 +632,8 @@ rule-providers:
     type: http
 
 rules:
+  - AND,((IP-CIDR,198.41.192.0/24,no-resolve),(DST-PORT,7844)),CF-Tunnel
+  - AND,((IP-CIDR,198.41.200.0/24,no-resolve),(DST-PORT,7844)),CF-Tunnel
   - DOMAIN-SUFFIX,argotunnel.com,DIRECT
   - DOMAIN-SUFFIX,cloudflare.com,DIRECT
   - DOMAIN-SUFFIX,cloudflare.net,DIRECT
