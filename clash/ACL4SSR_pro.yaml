@@ -14,6 +14,9 @@ dns:
     - "+.aufors.com"
     - "+.imouyang.com"
     - "+.sids.eu.org"
+    # Tailscale：MagicDNS 名称需真实解析，不能落到 Fake-IP
+    - "+.ts.net"
+    - "+.tailscale.com"
   # 国内 DNS (直连解析，Fake-IP 模式下无需国外 DNS 防污染)
   nameserver:
     - 223.5.5.5
@@ -632,6 +635,17 @@ rule-providers:
     type: http
 
 rules:
+  # ── Tailscale 全程直连：避免 TUN/代理接管打洞 UDP 与 MagicDNS ──
+  # 说明：Windows 上 TUN 的 UDP NAT 若为 endpoint-dependent，STUN 端口与
+  # 实际映射不一致会导致打洞失败、只能退回 DERP 中继；故先直连绕过代理。
+  - PROCESS-NAME,tailscaled.exe,DIRECT
+  - PROCESS-NAME,tailscale-ipn.exe,DIRECT
+  - PROCESS-NAME,Tailscale.exe,DIRECT
+  - PROCESS-NAME,io.tailscale.ipn.macsys.network-extension,DIRECT
+  - IP-CIDR,100.64.0.0/10,DIRECT,no-resolve
+  - IP-CIDR6,fd7a:115c:a1e0::/48,DIRECT,no-resolve
+  - DOMAIN-SUFFIX,ts.net,DIRECT
+  - DOMAIN-SUFFIX,tailscale.com,DIRECT
   - AND,((IP-CIDR,198.41.192.0/24,no-resolve),(DST-PORT,7844)),CF-Tunnel
   - AND,((IP-CIDR,198.41.200.0/24,no-resolve),(DST-PORT,7844)),CF-Tunnel
   - DOMAIN-SUFFIX,argotunnel.com,DIRECT
