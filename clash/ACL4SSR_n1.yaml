@@ -10,23 +10,35 @@ dns:
   enable: true
   ipv6: false
   enhanced-mode: fake-ip
-  respect-rules: false
-  fake-ip-filter:
-    - geosite:cn
-    - connectivitycheck.gstatic.com
-    - connectivitycheck.google.com
-  # 国内解析器；Fake-IP 不保证真实解析结果正确，故障时需针对业务验证。
-  nameserver:
+  # DNS 出站同样受 rules 约束：境外 DoH 经代理访问，避免查询从本地直出泄露
+  respect-rules: true
+  use-hosts: true
+  use-system-hosts: true
+  fake-ip-range: 198.18.0.1/16
+  # bootstrap：仅用于解析下列以域名书写的 DoH 地址，不涉及实际访问的域名
+  default-nameserver:
     - 223.5.5.5
     - 119.29.29.29
-  # 保留现有 fallback 策略；并非仅在主 DNS 失败时使用，也不保证可达。
-  fallback:
+  # 代理节点域名解析，必须直连可用（不能依赖代理本身）
+  proxy-server-nameserver:
     - https://doh.pub/dns-query
     - https://dns.alidns.com/dns-query
-  # 代理节点域名解析，避免依赖代理节点本身。
-  proxy-server-nameserver:
-    - 223.5.5.5
-    - 119.29.29.29
+  # 境外域名 → 加密 DoH，经代理出站（防污染 + 出口侧解析）
+  nameserver:
+    - https://1.1.1.1/dns-query
+    - https://8.8.8.8/dns-query
+  # 国内域名 → 国内 DoH，保证 CDN 解析准确
+  nameserver-policy:
+    "geosite:cn,private":
+      - https://doh.pub/dns-query
+      - https://dns.alidns.com/dns-query
+  fake-ip-filter:
+    - geosite:cn
+    - "geosite:private"
+    - "*.lan"
+    - "*.local"
+    - connectivitycheck.gstatic.com
+    - connectivitycheck.google.com
 
 # ───────── 连接优化 ─────────
 keep-alive-interval: 30

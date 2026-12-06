@@ -1,13 +1,36 @@
 # ───────── DNS 配置 ─────────
 dns:
   enable: true
-  ipv6: false
+  ipv6: true
   enhanced-mode: fake-ip
-  respect-rules: false
+  # DNS 出站同样受 rules 约束：境外 DoH 经代理访问，避免查询从本地直出泄露
+  respect-rules: true
+  use-hosts: true
+  use-system-hosts: true
+  fake-ip-range: 198.18.0.1/16
+  fake-ip-range6: fdfe:dcba:9876::1/64
+  # bootstrap：仅用于解析下列以域名书写的 DoH 地址，不涉及实际访问的域名
+  default-nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
+  # 代理节点域名解析，必须直连可用（不能依赖代理本身）
+  proxy-server-nameserver:
+    - https://doh.pub/dns-query
+    - https://dns.alidns.com/dns-query
+  # 境外域名 → 加密 DoH，经代理出站（防污染 + 出口侧解析）
+  nameserver:
+    - https://1.1.1.1/dns-query
+    - https://8.8.8.8/dns-query
+  # 国内域名 → 国内 DoH，保证 CDN 解析准确
+  nameserver-policy:
+    "geosite:cn,private":
+      - https://doh.pub/dns-query
+      - https://dns.alidns.com/dns-query
   fake-ip-filter:
     - geosite:cn
-    - connectivitycheck.gstatic.com
-    - connectivitycheck.google.com
+    - "geosite:private"
+    - "*.lan"
+    - "*.local"
     - "+.argotunnel.com"
     - "+.cloudflare.com"
     - "+.cloudflare.net"
@@ -17,18 +40,8 @@ dns:
     # Tailscale：MagicDNS 名称需真实解析，不能落到 Fake-IP
     - "+.ts.net"
     - "+.tailscale.com"
-  # 国内 DNS (直连解析，Fake-IP 模式下无需国外 DNS 防污染)
-  nameserver:
-    - 223.5.5.5
-    - 119.29.29.29
-  # 国内 DoH fallback (备用，无代理依赖，100% 可达)
-  fallback:
-    - https://doh.pub/dns-query
-    - https://dns.alidns.com/dns-query
-  # 代理节点域名专用直连 DNS
-  proxy-server-nameserver:
-    - 223.5.5.5
-    - 119.29.29.29
+    - connectivitycheck.gstatic.com
+    - connectivitycheck.google.com
 
 # ───────── 连接优化 ─────────
 keep-alive-interval: 30
