@@ -200,6 +200,33 @@ curl -s '<订阅地址>' -o /etc/openclash/config/sub.yaml
 
 ---
 
+### 5.5 旁路由模式：IPv6 DNS 会绕过 53 劫持（症状：部分域名打不开、其它站点正常）
+
+旁路由（旁路网关）部署时，`PREROUTING --dport 53` 只能劫持**经过本机路由**的流量。如果客户端的 DNS 列表里混入了主路由 RA 下发的 IPv6 DNS，查询会二层直连主路由，完全不经过旁路由——结果拿到被污染的真实 IPv4 和真实 IPv6 地址。
+
+同一条 `www.google.com`，两条解析路径的差别：
+
+| 解析来源 | A 记录 | AAAA 记录 | 结果 |
+| --- | --- | --- | --- |
+| 主路由 / 运营商 | `31.13.92.37`（Facebook 的 IP，典型投毒） | 真实 `2001:4860:...` | TLS 打不通；IPv6 直连被墙 |
+| 旁路由（正确） | `198.18.x.x`（fake-ip） | 空（`ipv6_dns=0` 时内核过滤 AAAA） | 进代理，正常 |
+
+判据（在旁路由上执行，`<secret>` 换成 external-controller 的密钥）：
+
+```sh
+curl -s -H "Authorization: Bearer <secret>" http://127.0.0.1:9090/connections \
+  | grep -o '"dnsMode":"[^"]*"' | sort | uniq -c
+# 期望 fake-ip；出现大量 normal，说明该设备的 DNS 没走旁路由
+```
+
+修法：
+
+1. **客户端侧（最直接）**：Wi-Fi → 「配置 DNS」改为手动，**只保留旁路由的 IPv4 地址**，删掉 RA 下发的 IPv6 DNS。改完 `AAAA` 会变成空，这是预期行为。
+2. **全家侧**：主路由 DHCP 下发的 DNS 指向旁路由，同时关闭 IPv6 DNS 下发 / IPv6 RA（多数家用固件没有独立开关，只能关整个 IPv6）。
+3. **不推荐**让旁路由接管 IPv6：需要它成为 IPv6 网关或主路由把 v6 路由指过来，改动大、回滚困难。
+
+> 补充：旁路由的 dnsmasq 通常也会在 ULA/IPv6 上监听 53（`netstat -lnu | grep :53` 可见）。如果客户端的 IPv6 DNS 恰好指向旁路由的 ULA 地址，则不会出问题；问题只出现在 IPv6 DNS 指向**主路由**时。
+
 ## 6. 常见误判（别被这些吓到）
 
 1. **`dig` 读到真实 IP**：macOS 的 `dig` 读 `/etc/resolv.conf`（可能残留旧 DNS 或 Tailscale 的 `100.100.100.100`），不代表系统解析器在漏。用 `scutil --dns` 或带 `@<系统DNS>` 显式查询。
